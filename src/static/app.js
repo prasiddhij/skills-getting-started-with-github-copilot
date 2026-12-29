@@ -4,83 +4,121 @@ document.addEventListener("DOMContentLoaded", () => {
   const signupForm = document.getElementById("signup-form");
   const messageDiv = document.getElementById("message");
 
-  // Function to fetch activities from API
+  function showMessage(message, type) {
+    messageDiv.textContent = message;
+    messageDiv.className = type;
+    messageDiv.classList.remove("hidden");
+    window.setTimeout(() => messageDiv.classList.add("hidden"), 5000);
+  }
+
+  // Fetch and render the latest activity data from the API.
   async function fetchActivities() {
     try {
       const response = await fetch("/activities");
+      if (!response.ok) throw new Error("Unable to load activities");
       const activities = await response.json();
 
-      // Clear loading message
-      activitiesList.innerHTML = "";
+      activitiesList.replaceChildren();
+      // Keep the placeholder, but rebuild the activity options without duplicates.
+      activitySelect.querySelectorAll("option:not(:first-child)").forEach((option) => option.remove());
 
-      // Populate activities list
       Object.entries(activities).forEach(([name, details]) => {
-        const activityCard = document.createElement("div");
-        activityCard.className = "activity-card";
+        const card = document.createElement("article");
+        card.className = "activity-card";
 
-        const spotsLeft = details.max_participants - details.participants.length;
+        const heading = document.createElement("h4");
+        heading.textContent = name;
+        const description = document.createElement("p");
+        description.textContent = details.description;
+        const schedule = document.createElement("p");
+        schedule.innerHTML = "<strong>Schedule:</strong> ";
+        schedule.append(document.createTextNode(details.schedule));
+        const availability = document.createElement("p");
+        availability.innerHTML = "<strong>Availability:</strong> ";
+        availability.append(document.createTextNode(
+          `${details.max_participants - details.participants.length} spots left`
+        ));
 
-        activityCard.innerHTML = `
-          <h4>${name}</h4>
-          <p>${details.description}</p>
-          <p><strong>Schedule:</strong> ${details.schedule}</p>
-          <p><strong>Availability:</strong> ${spotsLeft} spots left</p>
-        `;
+        const participantsHeading = document.createElement("h5");
+        participantsHeading.className = "participants-heading";
+        participantsHeading.textContent = `Participants (${details.participants.length})`;
+        const participantsList = document.createElement("ul");
+        participantsList.className = "participants-list";
 
-        activitiesList.appendChild(activityCard);
+        details.participants.forEach((email) => {
+          const item = document.createElement("li");
+          const participant = document.createElement("span");
+          participant.textContent = email;
+          const removeButton = document.createElement("button");
+          removeButton.type = "button";
+          removeButton.className = "unregister-button";
+          removeButton.dataset.activity = name;
+          removeButton.dataset.email = email;
+          removeButton.setAttribute("aria-label", `Unregister ${email} from ${name}`);
+          removeButton.title = "Unregister participant";
+          removeButton.textContent = "×";
+          item.append(participant, removeButton);
+          participantsList.append(item);
+        });
 
-        // Add option to select dropdown
+        card.append(heading, description, schedule, availability,
+          participantsHeading, participantsList);
+        activitiesList.append(card);
+
         const option = document.createElement("option");
         option.value = name;
         option.textContent = name;
-        activitySelect.appendChild(option);
+        activitySelect.append(option);
       });
     } catch (error) {
-      activitiesList.innerHTML = "<p>Failed to load activities. Please try again later.</p>";
+      activitiesList.textContent = "Failed to load activities. Please try again later.";
       console.error("Error fetching activities:", error);
     }
   }
 
-  // Handle form submission
-  signupForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
+  // Event delegation keeps unregister controls working after every refresh.
+  activitiesList.addEventListener("click", async (event) => {
+    const button = event.target.closest(".unregister-button");
+    if (!button) return;
 
-    const email = document.getElementById("email").value;
-    const activity = document.getElementById("activity").value;
-
+    button.disabled = true;
     try {
+      const query = new URLSearchParams({ email: button.dataset.email });
       const response = await fetch(
-        `/activities/${encodeURIComponent(activity)}/signup?email=${encodeURIComponent(email)}`,
-        {
-          method: "POST",
-        }
+        `/activities/${encodeURIComponent(button.dataset.activity)}/participants?${query}`,
+        { method: "DELETE" }
       );
-
       const result = await response.json();
-
-      if (response.ok) {
-        messageDiv.textContent = result.message;
-        messageDiv.className = "success";
-        signupForm.reset();
-      } else {
-        messageDiv.textContent = result.detail || "An error occurred";
-        messageDiv.className = "error";
-      }
-
-      messageDiv.classList.remove("hidden");
-
-      // Hide message after 5 seconds
-      setTimeout(() => {
-        messageDiv.classList.add("hidden");
-      }, 5000);
+      if (!response.ok) throw new Error(result.detail || "Unable to unregister participant");
+      showMessage(result.message, "success");
+      await fetchActivities();
     } catch (error) {
-      messageDiv.textContent = "Failed to sign up. Please try again.";
-      messageDiv.className = "error";
-      messageDiv.classList.remove("hidden");
-      console.error("Error signing up:", error);
+      showMessage(error.message, "error");
+      button.disabled = false;
     }
   });
 
-  // Initialize app
+  signupForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const email = document.getElementById("email").value.trim();
+    const activity = activitySelect.value;
+
+    try {
+      const query = new URLSearchParams({ email });
+      const response = await fetch(
+        `/activities/${encodeURIComponent(activity)}/signup?${query}`,
+        { method: "POST" }
+      );
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || "An error occurred");
+
+      showMessage(result.message, "success");
+      signupForm.reset();
+      await fetchActivities();
+    } catch (error) {
+      showMessage(error.message || "Failed to sign up. Please try again.", "error");
+    }
+  });
+
   fetchActivities();
 });

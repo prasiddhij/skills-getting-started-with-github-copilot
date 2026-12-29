@@ -142,3 +142,48 @@ footer {
   padding: 20px;
   color: #666;
 }
+
+
+.participants-heading {
+  margin-top: 14px;
+  margin-bottom: 6px;
+  color: #303f9f;
+  font-size: 0.95rem;
+}
+
+.participants-list {
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.participants-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 10px;
+  border-radius: 5px;
+  background: #eef1ff;
+  overflow-wrap: anywhere;
+}
+
+.unregister-button {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  background: #b3261e;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.unregister-button:hover {
+  background: #8c1d18;
+}
+
+.unregister-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
